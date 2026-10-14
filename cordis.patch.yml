@@ -1,0 +1,8 @@
+# 会话消息守卫 + 诊断插件：向 profile 层栈插入本插件。
+#
+# 0.2.0 起它不再只是观察：在消息落盘之前把形状弄合法（对策），弄不成的丢掉并记下生产者。
+# 对策与它管的四类坏消息见 README.md；自测 `node test/prestep-audit.mjs`。
+- insert:
+    - id: dsh-prestep-audit
+      name: 'dsh-prestep-audit'
+      config: {}

@@ -1,0 +1,34 @@
+{
+  "name": "dsh-prestep-audit",
+  "version": "0.2.1",
+  "private": true,
+  "description": "Guard + diagnostics for messages a plugin pushes into a session: hardens every pre-step batch and inbox insertion into a shape the v4 log accepts (drops what cannot be written legally), and records the producer when something illegal still reaches the log. Routine per-request logging is off by default (diagnostics.requests).",
+  "type": "module",
+  "main": "./lib/index.js",
+  "files": [
+    "README.md",
+    "cordis.patch.yml",
+    "lib",
+    "test"
+  ],
+  "scripts": {
+    "test": "node test/prestep-audit.mjs",
+    "audit": "node E:/DaShaoHuo/scripts/audit-plugin-messages.mjs --root ."
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": ">=0.2.0-rc.2 <0.3.0-0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  }
+}
