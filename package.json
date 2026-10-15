@@ -2,6 +2,7 @@
   "name": "dsh-prestep-audit",
   "version": "0.2.1",
   "private": true,
+  "license": "MIT",
   "description": "Guard + diagnostics for messages a plugin pushes into a session: hardens every pre-step batch and inbox insertion into a shape the v4 log accepts (drops what cannot be written legally), and records the producer when something illegal still reaches the log. Routine per-request logging is off by default (diagnostics.requests).",
   "type": "module",
   "main": "./lib/index.js",
