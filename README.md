@@ -6,7 +6,7 @@
   记下是谁给的。宁可少一条注入，也不要一整段历史报废。
 - **诊断**：万仍有非法行进了内存日志，把事件类型、槽位、那条消息、以及**调用栈**写进日志 —— 栈就是生产者的名字。
 
-日志：`E:\DaShaoHuo\logs\prestep-violations.jsonl`（每行一个 JSON；只记有问题/有改动的，正常一步不写）。
+日志：`D:\DaShaoHuo\logs\prestep-violations.jsonl`（每行一个 JSON；只记有问题/有改动的，正常一步不写）。
 
 ## 四类坏消息与各自的对策
 
@@ -22,6 +22,32 @@ C 的实战案例（2026-10-14）：`Oishikunaare-Moe-Moe-Kyun` 0.9.9 的 `agent
 = 会话 tail（上限 60）+ 本步消息。`dsh-agent-loop` 把返回列表逐条 `append("user/message", message)`，
 于是 system 提示词、assistant 回复、tool 结果被整段复制进日志：585 个坏事件、8 条会话直接打不开。
 本插件的对策在**任何生产者**身上都生效，不依赖那个插件被修好。
+
+## content 不是数组时：包成一块，而不是丢掉
+
+内核的校验是 `Array.isArray(message.content)`（`dsh-session` 的 `assertMessageEventShape`）。在
+`agent/pre-step` 与 `agent.send()` 两条路径上，`content` 只要是字符串或单个带 `type` 的块，守卫会把它
+包成一块再放行：
+
+| 形状 | 处置 |
+| --- | --- |
+| 字符串 | 包成 `[{ type: 'text', text: <原样> }]`，一个字符都不丢 |
+| 单个带 `type` 的对象 | 包成单元素数组，内容不改 |
+| `null` / `undefined` / 数字 / 布尔 | 丢弃 —— 包成什么都是替调用方编内容 |
+
+日志里记的 action 是 `wrap-content`，所以「救回来的」与「本来就合法的」在日志里分得开。
+
+## developer/message 的 tool-change 规则
+
+这三条不在 `assertMessageEventShape` 里，而在 `dsh-session` 的 surface 校验里（`types/surface.js` 第
+124-148 行），所以在 `session/event` 诊断面上单独查。命中只写日志，不拦截 —— 走到那里的消息已经进了内存日志。
+
+- `tool-addition` / `tool-removal` 块必须有非空 `toolName`
+- `tool-addition` 不许带内联 `tool` 定义（定义属于 `request/header`）
+- `headerSeq` 恰好当 `tool-addition` 存在：有块没头、有头没块，都报
+
+内核自己的报错只说「requires headerSeq exactly when tool additions are present」，不说是哪一个块；
+这里的日志点名到块，并带上调用栈。
 
 ## 三个挂钩点（为什么是这三个）
 
@@ -53,10 +79,10 @@ C 的实战案例（2026-10-14）：`Oishikunaare-Moe-Moe-Kyun` 0.9.9 的 `agent
 
 ```jsonc
 // 可选配置（cordis.patch.yml 的 config）
-{ "log": "E:\\DaShaoHuo\\logs\\prestep-violations.jsonl",
+{ "log": "D:\\DaShaoHuo\\logs\\prestep-violations.jsonl",
   "countermeasures": { "preStep": true, "inbox": true, "sessionDuplicates": true },
   "diagnostics": { "requests": false } }
 ```
 
 自测：`node test/prestep-audit.mjs`（25 项，含两个复刻真实故障的 integration 用例）。
-装/改完先体检：`node E:\DaShaoHuo\scripts\audit-plugin-messages.mjs --root .`
+装/改完先体检：`node D:\DaShaoHuo\scripts\audit-plugin-messages.mjs --root .`

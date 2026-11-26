@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "test": "node test/prestep-audit.mjs",
-    "audit": "node E:/DaShaoHuo/scripts/audit-plugin-messages.mjs --root ."
+    "audit": "node D:/DaShaoHuo/scripts/audit-plugin-messages.mjs --root ."
   },
   "dsh": {
     "bundle": {

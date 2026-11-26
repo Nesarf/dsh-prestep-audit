@@ -34,12 +34,12 @@ written").
 `2026-10-15 05:04 +0800` — "dsh-prestep-audit: a guard for the messages a plugin pushes into a session".
 Written by an agent session on this machine; the git author name (`Nesarf`) is this machine's git
 identity, which every session commits under, so the author field says nothing about whose hands typed
-it. The session record does: see `E:\dsh-home\DSH-DEFENCE.md`.
+it. The session record does: see `D:\LetMeGo\dsh-home\DSH-DEFENCE.md`.
 
 ## How to check it still does what it says
 
 ```sh
 node test/prestep-audit.mjs                                   # 25 cases, two of them replay the real failure
-node E:\DaShaoHuo\scripts\verify-sessions-load.mjs            # every stored session still opens
-Get-Content E:\DaShaoHuo\logs\prestep-violations.jsonl -Tail 5  # only interesting things
+node D:\DaShaoHuo\scripts\verify-sessions-load.mjs            # every stored session still opens
+Get-Content D:\DaShaoHuo\logs\prestep-violations.jsonl -Tail 5  # only interesting things
 ```

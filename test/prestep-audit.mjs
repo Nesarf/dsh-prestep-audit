@@ -5,7 +5,7 @@
 // 那是静态启发式，lib/ 本身是干净的。另外它的 CLASS-I 认不出简写属性（`{ id, role: ... }`），
 // 所以夹具里 `(id, ...) => ({ id, role: 'user', ... })` 这种写法也会被误报。
 //
-// 纪律：日志写进 E:\DaShaoHuo\cache\tmp（本机禁止把临时文件写到 C 盘），跑完删掉。
+// 纪律：日志写进 D:\DaShaoHuo\cache\tmp（本机禁止把临时文件写到 C 盘），跑完删掉。
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const mod = await import(pathToFileURL(path.join(ROOT, 'lib', 'index.js')).href);
 
-const TMP = 'E:\\DaShaoHuo\\cache\\tmp';
+const TMP = 'D:\\DaShaoHuo\\cache\\tmp';
 const LOG = path.join(TMP, `prestep-audit-test-${process.pid}.jsonl`);
 fs.mkdirSync(TMP, { recursive: true });
 
@@ -135,12 +135,23 @@ check('class A: a retired source.kind is repaired to a producer-owned one', asyn
   assert.equal(decision.messages[0].source.role, 'user', 'the rest of the source is kept');
 });
 
-check('a message whose content is not an array is dropped', async () => {
+check('a message whose content is a string is wrapped into one text block', async () => {
   const host = makeHost();
   clearLog();
   const decision = await host.waterfall('agent/pre-step', { agent: { session: sessionOf() } },
     enter([{ id: 'b1', role: 'user', source: { kind: 'plugin:test' }, content: 'not an array' }, user('ok')]));
-  assert.deepEqual(decision.messages.map((m) => m.id), ['ok']);
+  assert.deepEqual(decision.messages.map((m) => m.id), ['b1', 'ok'], 'the message stays alive');
+  assert.deepEqual(decision.messages[0].content, [{ type: 'text', text: 'not an array' }], 'and not one character of it is lost');
+  const row = readLog().find((entry) => entry.hook === 'agent/pre-step');
+  assert.equal(row.actions[0].action, 'wrap-content', 'the log says it was wrapped, not rebuilt');
+});
+
+check('a message whose content has no block shape is still dropped', async () => {
+  const host = makeHost();
+  clearLog();
+  const decision = await host.waterfall('agent/pre-step', { agent: { session: sessionOf() } },
+    enter([{ id: 'b2', role: 'user', source: { kind: 'plugin:test' }, content: 42 }, user('ok')]));
+  assert.deepEqual(decision.messages.map((m) => m.id), ['ok'], 'a number cannot be wrapped without inventing content');
 });
 
 check('a duplicate id inside one batch is kept once', async () => {
@@ -242,6 +253,45 @@ check('diagnostics: an illegal row already in the log is reported with a produce
   assert.equal(record.seq, 7);
   assert.ok(record.messages[0].problems.join(' ').includes('assistant'), 'and named by its real role');
   assert.ok(Array.isArray(record.stack) && record.stack.length > 0, 'with the calling frames');
+});
+
+// 没有默认值：显式传 undefined 与「不传」在默认参数下是同一件事，而这两者的含义在这里相反。
+const developerEvent = (content, headerSeq) => ({
+  type: 'developer/message', seq: 11,
+  data: { ...(headerSeq === undefined ? {} : { headerSeq }), message: { id: 'd1', role: 'developer', source: { kind: 'tool-registry' }, content } },
+});
+const reportedProblems = () => (readLog()[0]?.messages?.[0]?.problems ?? []).join(' ');
+
+check('diagnostics: a tool-addition without a toolName is named', () => {
+  const host = makeHost();
+  clearLog();
+  host.emit('session/event', { id: 'acc' }, developerEvent([{ type: 'tool-addition' }], 3));
+  assert.ok(reportedProblems().includes('toolName'), 'and the block is named');
+});
+
+check('diagnostics: a tool-addition carrying an inline tool definition is named', () => {
+  const host = makeHost();
+  clearLog();
+  host.emit('session/event', { id: 'acc' }, developerEvent([{ type: 'tool-addition', toolName: 'read', tool: { name: 'read' } }], 3));
+  assert.ok(reportedProblems().includes('inline tool definition'), 'the definition belongs in request/header, not here');
+});
+
+check('diagnostics: headerSeq is required exactly when a tool-addition is present', () => {
+  const host = makeHost();
+  clearLog();
+  host.emit('session/event', { id: 'acc' }, developerEvent([{ type: 'tool-addition', toolName: 'read' }]));
+  assert.ok(reportedProblems().includes('headerSeq is missing'), 'an addition needs its header');
+
+  clearLog();
+  host.emit('session/event', { id: 'acc' }, developerEvent([{ type: 'text', text: 'just words' }], 3));
+  assert.ok(reportedProblems().includes('without any tool-addition'), 'and a header needs its addition');
+});
+
+check('diagnostics: a well-formed tool registration is silent', () => {
+  const host = makeHost();
+  clearLog();
+  host.emit('session/event', { id: 'acc' }, developerEvent([{ type: 'tool-addition', toolName: 'read' }], 3));
+  assert.equal(readLog().length, 0, 'nothing to report');
 });
 
 check('diagnostics: a title request is judged only on its producer signature', () => {
